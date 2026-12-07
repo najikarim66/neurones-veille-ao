@@ -183,7 +183,9 @@
     "_comment": "Chemins utilises uniquement par les scripts locaux (pas par GitHub Actions).",
     "racine_rapports": "C:\\Users\\NAJI\\Documents\\veille_ao\\rapports",
     "racine_dce": "C:\\Users\\NAJI\\Documents\\veille_ao\\DCE\\test",
-    "racine_logs": "C:\\Users\\NAJI\\Documents\\veille_ao\\logs"
+    "racine_logs": "C:\\Users\\NAJI\\Documents\\veille_ao\\logs",
+    "racine_telechargements": "C:/Users/naji/Downloads",
+    "_comment_telechargements": "Copie du zip de chaque DCE demande, lue par le workflow sur le PC du DG (decision DG 07/12/2026). Azure garde l'original pour l'etude et l'ecran."
   },
 
   "playwright": {

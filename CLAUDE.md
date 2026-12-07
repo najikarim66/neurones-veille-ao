@@ -20,6 +20,11 @@
    self-hosted `[self-hosted, maroc]`, venv `C:\actions-runner\veille-venv`, `timeout-minutes: 45` : gates unitaires → `python -m src.pipeline`
    → en cas d'échec, étape « Alerte DG — le passage a echoue ».
 4. Cosmos `mp_veille_ao` (base `btp-pointage`, secrets GitHub `COSMOS_KEY`, `GRAPH_TENANT_ID` / `GRAPH_CLIENT_ID` / `GRAPH_CLIENT_SECRET`).
+4b. DCE à la demande (bouton « Demander DCE » → `download-dce.yml` sur le runner) : zip déposé dans Azure (compte erpneuronesstorage, conteneur
+   `dce-zips`, effacé 30 jours après dépôt par règle de cycle de vie ; l'étude copie ses fichiers dans `mp-etudes/<étude>/dce/` sans échéance)
+   ET copié dans le dossier Téléchargements du DG (`config.json` > `stockage_local.racine_telechargements`, nom `DCE_<ref>_<org>.zip`,
+   décision DG 07/12/2026 ; `dce_to_blob.copier_vers_telechargements`, étape 1b, jamais bloquante). Azure reste : l'étude d'AO (API MP
+   dans Azure) et le bouton ⬇ de l'écran lisent le blob, pas le PC.
 5. Écran **Veille AO** de MP Manager (https://mp.neurones.ma, `GET /api/data/mp_veille_ao`) : libellés « 8h / 14h UTC » ; chaque AO
    y porte sa date et son heure limite. Le bouton « Relancer » de cet écran déclenche le même workflow.
 
@@ -31,8 +36,8 @@
   échecs portail : `C:\Users\NAJI\Documents\veille_ao\logs\`.
 - En local (venv ci-dessus, secrets par variables d'environnement, jamais en ligne de commande) : `python -m src.pipeline --dry-run`
   (ni Cosmos ni mail), `--no-cosmos`, `--no-email`. Un passage local complet écrit en prod : réservé au rattrapage décidé.
-- Tests : `python -m unittest discover -s test -t .` — 86 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
-  `test_taille_page`, `test_alerte_veille`, `test_parse_cartes`, `test_search_retry`, `test_dce_*`, `test_etude_tick`, `test_purge`,
+- Tests : `python -m unittest discover -s test -t .` — 90 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
+  `test_taille_page`, `test_alerte_veille`, `test_parse_cartes`, `test_search_retry`, `test_dce_*` (dont `test_dce_telechargements`), `test_etude_tick`, `test_purge`,
   `test_coffre_alerte`). Joués en CI avant chaque passage.
 
 ## Alertes d'exploitation (décision DG 10/11/2026 ; destinataire = DG, `config.json` > `email.to_addresses`)

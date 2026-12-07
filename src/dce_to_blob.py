@@ -16,6 +16,8 @@ Etapes :
 """
 import argparse
 import json
+import re
+import shutil
 import os
 import sys
 import tempfile
@@ -162,6 +164,22 @@ def update_cosmos_doc(cosmos_endpoint, cosmos_db, cosmos_container, doc_id, sour
     return doc
 
 
+def copier_vers_telechargements(zip_path, dossier, ref, org):
+    """Copie du zip du DCE dans le dossier Telechargements du DG (decision DG 07/12/2026 : « je veux que les DCE soient
+    telecharges dans mon repertoire Telechargement sur mon PC »). Nom stable DCE_<ref>_<org>.zip, ecrase la copie
+    precedente du meme AO. Le depot Azure reste : c'est lui que l'etude d'AO et le bouton de l'ecran Veille AO lisent.
+    Retourne {'ok': bool, 'chemin': str, 'motif': str} ; ne leve jamais (un dossier absent ne doit pas faire echouer le DCE)."""
+    try:
+        dossier = Path(dossier)
+        dossier.mkdir(parents=True, exist_ok=True)
+        sur = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{ref}_{org}").strip("-")
+        dest = dossier / f"DCE_{sur}.zip"
+        shutil.copyfile(str(zip_path), str(dest))
+        return {"ok": True, "chemin": str(dest), "motif": "OK"}
+    except Exception as e:
+        return {"ok": False, "chemin": str(Path(dossier) / f"DCE_{ref}_{org}.zip"), "motif": f"{type(e).__name__}: {e}"}
+
+
 def upload_blob_with_sas(local_zip_path, ref, org, account, account_key, container_name):
     """Upload le ZIP et retourne (blob_name, public_url_with_sas, size)."""
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -284,6 +302,14 @@ def main():
             zip_path = dce["zip_path"]
             log("STEP1", f"DCE telecharge : {zip_path} ({zip_path.stat().st_size:,} bytes)")
             log("STEP1", f"  estimation={dce['estimation_mo']} caution={dce['caution_provisoire']}")
+
+            # ----- 1b. Copie dans Telechargements du DG (DG 07/12/2026) ; Azure garde l'original pour l'etude et l'ecran -----
+            dossier_dl = (config.get("stockage_local") or {}).get("racine_telechargements")
+            if dossier_dl:
+                c = copier_vers_telechargements(zip_path, dossier_dl, args.ref, args.org)
+                log("STEP1b", ("Copie Telechargements : " + c["chemin"]) if c["ok"] else f"WARN: copie Telechargements NON faite ({c['chemin']}) : {c['motif']}")
+            else:
+                log("STEP1b", "Copie Telechargements NON faite : stockage_local.racine_telechargements absent de config.json")
 
             # ----- 2. Upload Blob -----
             account = os.environ["AZURE_STORAGE_ACCOUNT"]
