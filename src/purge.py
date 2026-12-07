@@ -63,6 +63,18 @@ def motif_garde(doc, maintenant):
     return None
 
 
+def separer_echus(aos, maintenant):
+    """AO lus sur le portail -> (encore ouverts, deja echus). Constat du 07/12/2026 : le portail liste encore des
+    consultations dont l'heure limite est passee ; supprimees par la purge, elles etaient recreees au passage suivant,
+    annoncees au DG comme « nouveautes », puis resupprimees — en boucle. Un AO echu n'est ni cree ni annonce ; il est
+    compte au bilan. Date illisible -> garde (on ne devine pas)."""
+    ouverts, echus = [], []
+    for a in aos:
+        limite = instant_limite(a)
+        (echus if limite is not None and limite <= maintenant else ouverts).append(a)
+    return ouverts, echus
+
+
 def selectionner(docs, maintenant):
     """-> (a_supprimer, gardes_par_motif). Le doc de config n'est jamais vu comme un AO."""
     a_supprimer, gardes = [], {}

@@ -26,7 +26,7 @@ from pathlib import Path
 from src.alerte_veille import ecrire_cause, verdict_silence, corps_silence, lire_iso, cause_mail_non_envoye
 from src.search import scraper_aos, log, PortailIndisponible
 from src.score import calculer_score, filtrer_par_seuil
-from src.purge import purger
+from src.purge import purger, separer_echus
 from src.cosmos_client import CosmosVeilleClient
 from src.send_email import envoyer_email, envoyer_graph_simple
 from src.coffre_alerte import verifier as verifier_coffre
@@ -112,6 +112,12 @@ def main():
     nb_jaunes = sum(1 for a in aos_retenus if seuil <= a["score"] < 60)
     log("PHASE", f"<<< Retenus : {len(aos_retenus)}/{len(aos)} (filtres : {nb_filtres})")
     log("PHASE", f"    VERT (>=60) : {nb_verts} | JAUNE ({seuil}-59) : {nb_jaunes}")
+    # AO DEJA ECHUS (07/12/2026) : le portail liste encore des consultations a heure limite passee ; la purge les
+    # supprimait, le passage suivant les recreait et les annoncait comme nouveautes (10 des 11 « nouveautes » du
+    # passage de 12:53). Ils ne sont ni crees, ni mis a jour, ni annonces ; leur nombre est au bilan (rien de muet).
+    aos_retenus, aos_echus = separer_echus(aos_retenus, datetime.now(timezone.utc))
+    if aos_echus:
+        log("PHASE", f"    {len(aos_echus)} AO echu(s) ignore(s) : date limite deja passee (ni crees, ni annonces)")
 
     # ========== PHASE 3 : COSMOS ==========
     nouveautes = []
@@ -212,6 +218,7 @@ def main():
     print(f"  AO retenus     : {len(aos_retenus)}")
     print(f"  VERTS (>=60)   : {nb_verts}")
     print(f"  Nouveautes     : {len(nouveautes)}")
+    print(f"  Echus ignores  : {len(aos_echus)}")
     if not args.no_cosmos:
         print(f"  Rappels actifs : {len(rappels)}")
     print("=" * 60)

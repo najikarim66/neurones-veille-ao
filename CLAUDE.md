@@ -8,6 +8,8 @@
 - Purge (`src/purge.py`, à chaque passage, sans archive — DG 29/10/2026) : AO échu « à étudier » sans DCE ni fiche liée → supprimé ;
   AO échu « no_go » → supprimé même avec DCE ou fiche liée (DG 07/12/2026 « supprime no go ») ; go / en analyse / soumissionné / gagné /
   DCE sur « à étudier » / date non lue → gardés avec motif. Les études (`mp_etudes_ao`) ne sont jamais touchées. L'écran MP masque les échus gardés.
+  Un AO lu sur le portail mais déjà échu n'est ni créé ni annoncé (`purge.separer_echus`, bilan « Echus ignores ») : sinon la purge le
+  supprimait et le passage suivant le recréait comme « nouveauté » (constat du 07/12/2026 : 10 des 11 nouveautés d'un passage).
 
 ## Chaîne d'exploitation (heures exprimées en UTC — décision DG 11/11/2026, « Casablanca est à UTC »)
 1. Tâche planifiée Windows « Veille AO - Trigger » sur le PC `neurones-maroc-pc1`, compte `naji`, lun–ven **08:00 et 14:00 UTC**.
@@ -29,7 +31,7 @@
   échecs portail : `C:\Users\NAJI\Documents\veille_ao\logs\`.
 - En local (venv ci-dessus, secrets par variables d'environnement, jamais en ligne de commande) : `python -m src.pipeline --dry-run`
   (ni Cosmos ni mail), `--no-cosmos`, `--no-email`. Un passage local complet écrit en prod : réservé au rattrapage décidé.
-- Tests : `python -m unittest discover -s test -t .` — 84 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
+- Tests : `python -m unittest discover -s test -t .` — 86 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
   `test_taille_page`, `test_alerte_veille`, `test_parse_cartes`, `test_search_retry`, `test_dce_*`, `test_etude_tick`, `test_purge`,
   `test_coffre_alerte`). Joués en CI avant chaque passage.
 

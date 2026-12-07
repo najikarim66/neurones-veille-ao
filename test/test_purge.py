@@ -7,7 +7,7 @@ Lancer : python -m unittest test.test_purge  (venv veille)"""
 import unittest
 from datetime import datetime, timezone
 
-from src.purge import instant_limite, motif_garde, selectionner, purger, CASABLANCA
+from src.purge import instant_limite, motif_garde, selectionner, purger, separer_echus, CASABLANCA
 
 # 29/10/2026 13:00 a Casablanca ; le decalage UTC vient de tzdata, jamais ecrit en dur
 # (tzdata 2026.6 : UTC+0 en octobre 2026, UTC+1 en juin)
@@ -75,6 +75,23 @@ class TestRegle(unittest.TestCase):
         self.assertEqual(motif_garde(ao("x", "29/10/2026", "13:01", statut="no_go"), MAINTENANT), "encore ouvert")
         # un « a etudier » avec DCE reste garde : la regle du 29/10 ne change que pour les no go
         self.assertEqual(motif_garde(ao("x", "01/10/2026", statut="a_etudier", dce_status="ready"), MAINTENANT), "DCE telecharge")
+
+
+class TestSeparerEchus(unittest.TestCase):
+    """07/12/2026 : un AO lu sur le portail mais deja echu n'est ni cree ni annonce (boucle supprime / recree / annonce)."""
+    def test_echus_separes_ouverts_gardes_date_illisible_gardee(self):
+        lus = [ao("OUVERT", "29/10/2026", "13:01"), ao("ECHU-HIER", "28/10/2026", "10:00"), ao("ECHU-13H00", "29/10/2026", "13:00"),
+               ao("SANS-HEURE-AUJ", "29/10/2026", ""), ao("ILLISIBLE", "date inconnue")]
+        ouverts, echus = separer_echus(lus, MAINTENANT)
+        self.assertEqual([a["reference_ao"] for a in ouverts], ["OUVERT", "SANS-HEURE-AUJ", "ILLISIBLE"])
+        self.assertEqual([a["reference_ao"] for a in echus], ["ECHU-HIER", "ECHU-13H00"])
+
+    def test_pipeline_ecarte_les_echus_avant_cosmos_et_les_compte(self):
+        from pathlib import Path
+        s = Path(__file__).resolve().parent.parent.joinpath("src", "pipeline.py").read_text(encoding="utf-8")
+        i = s.index("separer_echus(aos_retenus"); j = s.index("PHASE 3 : COSMOS")
+        self.assertLess(i, j, "les echus doivent etre ecartes AVANT la phase Cosmos")
+        self.assertIn("Echus ignores", s)
 
 
 class TestPurger(unittest.TestCase):
