@@ -1,0 +1,24 @@
+name: Essai alerte Resend
+
+# Second canal d'alerte (decision DG 07/12/2026) : envoie une alerte d'ESSAI au DG par Resend, depuis un
+# runner GitHub (pas besoin du portail ni du PC marocain). Sert a prouver la cle et l'expediteur apres un
+# changement, et a diagnostiquer. Rien d'autre : ni portail, ni Cosmos.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gates unitaires du second canal
+        run: python -m unittest test.test_alerte_resend
+      - name: Essai d'envoi Resend
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          VEILLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python -m src.alerte_resend --essai

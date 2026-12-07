@@ -29,6 +29,7 @@ from src.score import calculer_score, filtrer_par_seuil
 from src.purge import purger
 from src.cosmos_client import CosmosVeilleClient
 from src.send_email import envoyer_email, envoyer_graph_simple
+from src.alerte_resend import alerte_mail_non_envoye, repli
 from src.coffre_alerte import verifier as verifier_coffre
 
 
@@ -149,9 +150,11 @@ def main():
                 verdict = verdict_silence(lire_iso(cosmos.derniere_decouverte()), datetime.now(timezone.utc))
                 log("SILENCE", verdict["motif"])
                 if verdict["alerter"]:
-                    r = envoyer_graph_simple(cfg["email"]["to_addresses"], "[Veille AO] Aucun nouvel AO depuis 24 h ouvrees",
-                                             corps_silence(verdict, os.environ.get("VEILLE_RUN_URL", "")))
-                    log("SILENCE", "alerte DG " + ("envoyee" if r.get("sent") else f"NON envoyee : {r.get('reason')}"))
+                    sujet_s = "[Veille AO] Aucun nouvel AO depuis 24 h ouvrees"
+                    corps_s = corps_silence(verdict, os.environ.get("VEILLE_RUN_URL", ""))
+                    # Graph d'abord, Resend en repli si Graph ne repond pas (second canal, DG 07/12/2026).
+                    r = repli(envoyer_graph_simple(cfg["email"]["to_addresses"], sujet_s, corps_s), cfg["email"]["to_addresses"], sujet_s, corps_s)
+                    log("SILENCE", "alerte DG " + (("envoyee (second canal Resend)" if r.get("graph_reason") else "envoyee") if r.get("sent") else f"NON envoyee : {r.get('reason')}"))
             except Exception as e:
                 log("SILENCE", f"  ERROR alerte silence non decidee : {type(e).__name__}: {e}")
 
@@ -200,6 +203,14 @@ def main():
             log("PHASE", f"<<< Email envoye : id={result['message_id']}")
         else:
             log("PHASE", f"<<< Email NON envoye : {result['reason']}")
+            # SECOND CANAL (decision DG 07/12/2026) : du 01 au 07/12, neuf passages VERTS sans mail (secret client Graph
+            # perime, HTTP 401) et aucune alerte, toutes passant par le meme canal Microsoft 365. Resend porte l'alerte
+            # ET les nouveautes du passage, pour que l'information arrive quand meme. Jamais bloquant.
+            try:
+                r2 = alerte_mail_non_envoye(cfg["email"]["to_addresses"], result["reason"], nouveautes, os.environ.get("VEILLE_RUN_URL", ""))
+                log("ALERTE", "second canal Resend : " + (f"envoyee, id={r2.get('id')}" if r2.get("sent") else f"NON envoyee : {r2.get('reason')}"))
+            except Exception as e:
+                log("ALERTE", f"  ERROR second canal non decide : {type(e).__name__}: {e}")
 
     # ========== BILAN ==========
     print()

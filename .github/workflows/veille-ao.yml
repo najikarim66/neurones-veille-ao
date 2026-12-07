@@ -50,6 +50,7 @@ jobs:
           GRAPH_CLIENT_SECRET: ${{ secrets.GRAPH_CLIENT_SECRET }}
           GRAPH_FROM: no-reply@neurones.ma
           GRAPH_FROM_NAME: Veille AO Neurones
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           VEILLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           & "C:\actions-runner\veille-venv\Scripts\python.exe" -m src.pipeline
@@ -66,6 +67,7 @@ jobs:
           GRAPH_CLIENT_SECRET: ${{ secrets.GRAPH_CLIENT_SECRET }}
           GRAPH_FROM: no-reply@neurones.ma
           GRAPH_FROM_NAME: Veille AO Neurones
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           VEILLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           & "C:\actions-runner\veille-venv\Scripts\python.exe" -m src.alerte_echec --run-url "$env:VEILLE_RUN_URL"
