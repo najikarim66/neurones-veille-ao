@@ -26,8 +26,8 @@
   échecs portail : `C:\Users\NAJI\Documents\veille_ao\logs\`.
 - En local (venv ci-dessus, secrets par variables d'environnement, jamais en ligne de commande) : `python -m src.pipeline --dry-run`
   (ni Cosmos ni mail), `--no-cosmos`, `--no-email`. Un passage local complet écrit en prod : réservé au rattrapage décidé.
-- Tests : `python -m unittest discover -s test -t .` — 96 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
-  `test_taille_page`, `test_alerte_veille`, `test_alerte_resend`, `test_parse_cartes`, `test_search_retry`, `test_dce_*`, `test_etude_tick`, `test_purge`,
+- Tests : `python -m unittest discover -s test -t .` — 63 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
+  `test_taille_page`, `test_alerte_veille`, `test_parse_cartes`, `test_search_retry`, `test_dce_*`, `test_etude_tick`, `test_purge`,
   `test_coffre_alerte`). Joués en CI avant chaque passage.
 
 ## Alertes d'exploitation (décision DG 10/11/2026 ; destinataire = DG, `config.json` > `email.to_addresses`)
@@ -40,11 +40,6 @@
   lit les runs de `veille-ao.yml` et, si aucun passage n'a été créé depuis le créneau (+ 90 min) ou si un passage reste « queued » plus de
   30 min, mail « [Veille AO] Passage prevu a … NON LANCE » ou « … EN ATTENTE du runner ». La garde ne relance rien : le rattrapage est
   fait par la tâche Windows (StartWhenAvailable + WakeToRun) au démarrage ou au réveil suivant du PC. Essai : `gh workflow run veille-garde.yml`.
-- Second canal (décision DG 07/12/2026, après la panne muette du 01 au 07/12 : secret client Graph périmé, neuf passages verts sans mail ni
-  alerte, les trois alertes passant par le même Graph) : `src/alerte_resend.py`. Si le mail de synthèse ne part pas, alerte Resend au DG avec le
-  motif ET les nouveautés du passage ; les alertes d'échec et de silence se replient sur Resend quand Graph ne répond pas. Secret GitHub
-  `RESEND_API_KEY`, expéditeur `onboarding@resend.dev` (domaine non vérifié chez Resend). Essai réel : `gh workflow run alerte-essai.yml`
-  (runner GitHub, gates + un mail d'essai au DG). Tests `test_alerte_resend`.
 - Ces mails automatiques vers le DG sont les seuls permis ; aucun mail automatique vers l'extérieur (voir règle d'autonomie §2).
 
 ## Panne du 09/11/2026 (diagnostic du 10/11, lecture seule maillon par maillon)

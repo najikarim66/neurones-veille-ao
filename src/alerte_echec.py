@@ -14,7 +14,6 @@ from pathlib import Path
 
 from src.alerte_veille import corps_echec, lire_cause
 from src.send_email import envoyer_graph_simple
-from src.alerte_resend import repli
 
 
 def destinataires(config_path: str) -> list:
@@ -31,7 +30,7 @@ def construire(cause: str, run_url: str) -> tuple:
     return sujet, corps_echec(cause, run_url)
 
 
-def main(argv=None, envoyer=envoyer_graph_simple, replier=repli):
+def main(argv=None, envoyer=envoyer_graph_simple):
     p = argparse.ArgumentParser()
     p.add_argument("--run-url", default="")
     p.add_argument("--config", default="config.json")
@@ -41,10 +40,8 @@ def main(argv=None, envoyer=envoyer_graph_simple, replier=repli):
         print("[ALERTE] aucun destinataire (config.json > email.to_addresses) : mail non envoye")
         return 0
     sujet, html = construire(lire_cause(), a.run_url)
-    # Graph d'abord ; si Graph ne repond pas, la meme alerte part par Resend (second canal, DG 07/12/2026).
-    r = replier(envoyer(to, sujet, html), to, sujet, html)
-    canal = " (second canal Resend)" if r.get("graph_reason") else ""
-    print(f"[ALERTE] mail « {sujet} » -> {', '.join(to)} : {'envoye' + canal if r.get('sent') else 'NON envoye (' + str(r.get('reason')) + ')'}")
+    r = envoyer(to, sujet, html)
+    print(f"[ALERTE] mail « {sujet} » -> {', '.join(to)} : {'envoye' if r.get('sent') else 'NON envoye (' + str(r.get('reason')) + ')'}")
     return 0
 
 
