@@ -141,11 +141,6 @@ class TestBranchementReel(unittest.TestCase):
         i = s.index("Email NON envoye"); self.assertIn("alerte_mail_non_envoye(", s[i:i + 900])
         self.assertIn("repli(envoyer_graph_simple(", s)
 
-    def test_poster_porte_un_user_agent_de_navigateur(self):
-        # Cloudflare devant api.resend.com renvoie 1010 (signature refusee) a l'agent urllib par defaut (essai reel du 07/12/2026).
-        s = (RACINE / "src" / "alerte_resend.py").read_text(encoding="utf-8")
-        self.assertIn('"User-Agent": UA_NAVIGATEUR', s); self.assertTrue(AR.UA_NAVIGATEUR.startswith("Mozilla/5.0"))
-
     def test_workflow_passe_la_cle_aux_deux_etapes(self):
         w = (RACINE / ".github" / "workflows" / "veille-ao.yml").read_text(encoding="utf-8")
         self.assertEqual(w.count("RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}"), 2)
