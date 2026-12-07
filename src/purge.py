@@ -5,11 +5,12 @@ Suppression automatique des AO de veille echus (decision Karim, 29/10/2026 :
 Regle (celle validee pour le nettoyage du 29/10, 324 fiches) : un AO est supprime quand
 l'instant limite de remise (date_limite + heure_limite, heure de Casablanca ; sans heure,
 fin de journee) est passe ET qu'il n'a jamais ete traite :
-  - statut « a_etudier » (ou absent) ou « no_go » ;
-  - aucun DCE telecharge (dce_status ready ou dce_url) ;
-  - aucune fiche AO de MP liee (ao_id_lie).
+  - statut « no_go » : supprime des l'echeance, DCE telecharge ou non, fiche liee ou non
+    (decision DG 07/12/2026 : « supprime no go » — un no go echu n'a plus d'usage, son DCE non plus) ;
+  - statut « a_etudier » (ou absent) : supprime seulement sans DCE telecharge (dce_status ready
+    ou dce_url) et sans fiche AO de MP liee (ao_id_lie).
 Tout le reste est GARDE avec son motif nomme (go, en analyse, soumissionne, gagne, DCE,
-fiche AO, date non lue). Aucune archive de ce qui est supprime (decision Karim,
+fiche AO, date non lue). Les etudes d'AO (mp_etudes_ao) ne sont jamais touchees par cette purge. Aucune archive de ce qui est supprime (decision Karim,
 29/10/2026) : le journal du run n'en garde que les comptes.
 
 Lancer seul : python -m src.purge --dry-run   (lecture seule, liste ce qui partirait)
@@ -51,6 +52,8 @@ def motif_garde(doc, maintenant):
     if limite > maintenant:
         return "encore ouvert"
     statut = doc.get("statut") or "a_etudier"
+    if statut == "no_go":
+        return None  # DG 07/12/2026 : un no go echu part, DCE telecharge ou non, fiche liee ou non
     if statut not in STATUTS_NON_TRAITES:
         return f"statut {statut}"
     if doc.get("dce_status") == "ready" or doc.get("dce_url"):

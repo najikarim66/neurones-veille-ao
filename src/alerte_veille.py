@@ -86,6 +86,19 @@ def corps_echec(cause: str, run_url: str = "") -> str:
     )
 
 
+def cause_mail_non_envoye(motif: str, nouveautes: int) -> str:
+    """Cause nommee quand le mail de synthese ne part pas (DG 07/12/2026 : du 01 au 07/12, neuf passages VERTS sans mail,
+    secret client Graph perime, et personne de prevenu). Le passage devient ROUGE : GitHub notifie le DG par son propre
+    courrier, independant de Graph. Les AO, eux, sont en base et sur l'ecran Veille AO."""
+    m = (motif or "motif non nomme").strip()
+    texte = (f"Mail de synthese NON envoye : {m}\n"
+             f"{nouveautes} nouveau(x) AO de ce passage sont en base et sur l'ecran Veille AO de MP (rien n'est perdu).")
+    if "AADSTS7000215" in m or "Invalid client secret" in m:
+        texte += ("\nCause probable : secret client de l'application Entra d'envoi perime -> en creer un nouveau et le poser "
+                  "dans le secret GitHub GRAPH_CLIENT_SECRET du depot neurones-veille-ao (DG seul).")
+    return texte
+
+
 def ecrire_cause(texte: str, fichier: Path = FICHIER_CAUSE) -> None:
     """Le pipeline NOMME sa cause dans un fichier ; l'etape d'alerte du workflow la lit (une cause
     nommee vaut mieux qu'un journal de 300 lignes). Jamais bloquant."""

@@ -5,6 +5,9 @@
   seuil 35, VERT ≥ 60 / JAUNE 35–59), les dédupliquer dans Cosmos et envoyer la synthèse au DG. `src/` : `pipeline` (orchestration, 4 phases),
   `search` (portail), `score`, `cosmos_client`, `send_email` (Microsoft Graph), `alerte_veille` + `alerte_echec` (alertes d'exploitation),
   `dce_download` / `dce_to_blob` / `etude_tick` (DCE à la demande et étude d'AO), `purge`, `coffre_alerte`.
+- Purge (`src/purge.py`, à chaque passage, sans archive — DG 29/10/2026) : AO échu « à étudier » sans DCE ni fiche liée → supprimé ;
+  AO échu « no_go » → supprimé même avec DCE ou fiche liée (DG 07/12/2026 « supprime no go ») ; go / en analyse / soumissionné / gagné /
+  DCE sur « à étudier » / date non lue → gardés avec motif. Les études (`mp_etudes_ao`) ne sont jamais touchées. L'écran MP masque les échus gardés.
 
 ## Chaîne d'exploitation (heures exprimées en UTC — décision DG 11/11/2026, « Casablanca est à UTC »)
 1. Tâche planifiée Windows « Veille AO - Trigger » sur le PC `neurones-maroc-pc1`, compte `naji`, lun–ven **08:00 et 14:00 UTC**.
@@ -26,7 +29,7 @@
   échecs portail : `C:\Users\NAJI\Documents\veille_ao\logs\`.
 - En local (venv ci-dessus, secrets par variables d'environnement, jamais en ligne de commande) : `python -m src.pipeline --dry-run`
   (ni Cosmos ni mail), `--no-cosmos`, `--no-email`. Un passage local complet écrit en prod : réservé au rattrapage décidé.
-- Tests : `python -m unittest discover -s test -t .` — 63 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
+- Tests : `python -m unittest discover -s test -t .` — 84 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
   `test_taille_page`, `test_alerte_veille`, `test_parse_cartes`, `test_search_retry`, `test_dce_*`, `test_etude_tick`, `test_purge`,
   `test_coffre_alerte`). Joués en CI avant chaque passage.
 
@@ -40,6 +43,10 @@
   lit les runs de `veille-ao.yml` et, si aucun passage n'a été créé depuis le créneau (+ 90 min) ou si un passage reste « queued » plus de
   30 min, mail « [Veille AO] Passage prevu a … NON LANCE » ou « … EN ATTENTE du runner ». La garde ne relance rien : le rattrapage est
   fait par la tâche Windows (StartWhenAvailable + WakeToRun) au démarrage ou au réveil suivant du PC. Essai : `gh workflow run veille-garde.yml`.
+- Mail de synthèse NON envoyé (décision DG 07/12/2026, après la panne muette du 01 au 07/12 : secret client Graph périmé, neuf passages
+  verts sans mail ni alerte ; Resend proposé puis refusé par le DG, « pas besoin ») : le passage sort ROUGE (`sys.exit(2)`), la cause est
+  nommée dans `veille-echec.txt` (`alerte_veille.cause_mail_non_envoye`, marche à suivre si AADSTS7000215) et GitHub notifie le DG de
+  l'échec par son propre courrier, indépendant de Graph. Les AO sont en base et à l'écran : rien n'est perdu.
 - Ces mails automatiques vers le DG sont les seuls permis ; aucun mail automatique vers l'extérieur (voir règle d'autonomie §2).
 
 ## Panne du 09/11/2026 (diagnostic du 10/11, lecture seule maillon par maillon)

@@ -6,10 +6,32 @@ from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 
-from src.alerte_veille import heures_ouvrees, verdict_silence, lire_iso, ecrire_cause, lire_cause, corps_echec, corps_silence
+from src.alerte_veille import heures_ouvrees, verdict_silence, lire_iso, ecrire_cause, lire_cause, corps_echec, corps_silence, cause_mail_non_envoye
+from pathlib import Path as _P
 from src import alerte_echec
 
 UTC = timezone.utc
+
+
+class TestMailNonEnvoye(unittest.TestCase):
+    """DG 07/12/2026 : un mail de synthese qui ne part pas rend le passage ROUGE, avec une cause nommee."""
+    def test_cause_nommee_avec_les_nouveautes(self):
+        c = cause_mail_non_envoye("HTTP 502: passerelle", 3)
+        self.assertTrue(c.startswith("Mail de synthese NON envoye : HTTP 502: passerelle"))
+        self.assertIn("3 nouveau(x) AO", c); self.assertIn("ecran Veille AO", c); self.assertNotIn("GRAPH_CLIENT_SECRET", c)
+
+    def test_secret_perime_donne_la_marche_a_suivre(self):
+        c = cause_mail_non_envoye('HTTP 401: {"error":"invalid_client","error_description":"AADSTS7000215: Invalid client secret provided."}', 0)
+        self.assertIn("secret client", c); self.assertIn("GRAPH_CLIENT_SECRET", c); self.assertIn("DG seul", c)
+
+    def test_motif_vide_nomme(self):
+        self.assertIn("motif non nomme", cause_mail_non_envoye("", 1))
+
+    def test_pipeline_sort_rouge_quand_le_mail_ne_part_pas(self):
+        s = (_P(__file__).resolve().parent.parent / "src" / "pipeline.py").read_text(encoding="utf-8")
+        i = s.index("Email NON envoye"); self.assertIn("mail_non_envoye = result[\"reason\"]", s[i:i + 300])
+        j = s.index("if mail_non_envoye:"); bloc = s[j:j + 600]
+        self.assertIn("cause_mail_non_envoye(", bloc); self.assertIn("ecrire_cause(cause)", bloc); self.assertIn("sys.exit(2)", bloc)
 
 
 class TestHeuresOuvrees(unittest.TestCase):

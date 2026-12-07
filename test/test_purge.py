@@ -1,6 +1,8 @@
 """Gate : suppression automatique des AO de veille echus (decision Karim, 29/10/2026).
 Fixture piegee : instant limite a la minute pres en heure de Casablanca, AO traites
 (go, DCE, fiche AO) jamais supprimes, doc de config jamais touche, dry-run sans effet.
+DG 07/12/2026 « supprime no go » : un no_go echu est supprime meme avec DCE telecharge ou fiche liee ;
+un no_go encore ouvert est garde.
 Lancer : python -m unittest test.test_purge  (venv veille)"""
 import unittest
 from datetime import datetime, timezone
@@ -34,6 +36,9 @@ class FakeContainer:
 DOCS = [
     ao("ECHU", "28/10/2026", statut="a_etudier"),
     ao("NOGO", "01/06/2026", statut="no_go"),
+    ao("NOGO-DCE", "01/10/2026", statut="no_go", dce_status="ready", dce_url="https://x"),
+    ao("NOGO-LIE", "01/10/2026", statut="no_go", ao_id_lie="ao_9"),
+    ao("NOGO-OUVERT", "29/10/2026", "13:01", statut="no_go"),
     ao("SANS-STATUT", "11/05/2026"),
     ao("MIDI-PASSE", "29/10/2026", "12:59"),        # 12:59 Casablanca < 13:00 : echu
     ao("13H01", "29/10/2026", "13:01"),             # pas encore : garde
@@ -56,13 +61,20 @@ class TestRegle(unittest.TestCase):
 
     def test_selection_et_motifs_nommes(self):
         sel, gardes = selectionner(DOCS, MAINTENANT)
-        self.assertEqual(sorted(d["reference_ao"] for d in sel), ["ECHU", "MIDI-PASSE", "NOGO", "SANS-STATUT"])
-        self.assertEqual(gardes, {"encore ouvert": 2, "statut go": 1, "statut en_analyse": 1,
+        self.assertEqual(sorted(d["reference_ao"] for d in sel), ["ECHU", "MIDI-PASSE", "NOGO", "NOGO-DCE", "NOGO-LIE", "SANS-STATUT"])
+        self.assertEqual(gardes, {"encore ouvert": 3, "statut go": 1, "statut en_analyse": 1,
                                   "DCE telecharge": 1, "fiche AO liee": 1, "date limite non lue": 1})
 
     def test_un_ao_traite_n_est_jamais_supprime(self):
-        for d in DOCS[6:10]:
+        for d in DOCS[9:13]:
             self.assertIsNotNone(motif_garde(d, MAINTENANT), d["reference_ao"])
+
+    def test_no_go_echu_part_meme_avec_dce_ou_fiche_mais_pas_ouvert(self):
+        self.assertIsNone(motif_garde(ao("x", "01/10/2026", statut="no_go", dce_status="ready"), MAINTENANT))
+        self.assertIsNone(motif_garde(ao("x", "01/10/2026", statut="no_go", ao_id_lie="ao_9"), MAINTENANT))
+        self.assertEqual(motif_garde(ao("x", "29/10/2026", "13:01", statut="no_go"), MAINTENANT), "encore ouvert")
+        # un « a etudier » avec DCE reste garde : la regle du 29/10 ne change que pour les no go
+        self.assertEqual(motif_garde(ao("x", "01/10/2026", statut="a_etudier", dce_status="ready"), MAINTENANT), "DCE telecharge")
 
 
 class TestPurger(unittest.TestCase):
@@ -70,19 +82,19 @@ class TestPurger(unittest.TestCase):
         c = FakeContainer(DOCS)
         r = purger(c, "s", maintenant=MAINTENANT, appliquer=False)
         self.assertEqual(c.supprimes, [])
-        self.assertEqual((r["vus"], r["a_supprimer"]), (11, 4))
+        self.assertEqual((r["vus"], r["a_supprimer"]), (14, 6))
 
     def test_applique_supprime_exactement_la_selection(self):
         c = FakeContainer(DOCS)
         r = purger(c, "s", maintenant=MAINTENANT)
-        self.assertEqual(sorted(c.supprimes), ["veille_t_ECHU", "veille_t_MIDI-PASSE", "veille_t_NOGO", "veille_t_SANS-STATUT"])
-        self.assertEqual(r["supprimes"], 4)
+        self.assertEqual(sorted(c.supprimes), ["veille_t_ECHU", "veille_t_MIDI-PASSE", "veille_t_NOGO", "veille_t_NOGO-DCE", "veille_t_NOGO-LIE", "veille_t_SANS-STATUT"])
+        self.assertEqual(r["supprimes"], 6)
         self.assertNotIn("veille_config", c.supprimes)
 
     def test_un_echec_est_nomme(self):
         c = FakeContainer(DOCS, refus={"veille_t_NOGO"})
         r = purger(c, "s", maintenant=MAINTENANT)
-        self.assertEqual(r["supprimes"], 3)
+        self.assertEqual(r["supprimes"], 5)
         self.assertEqual(r["echecs"], ["NOGO (RuntimeError)"])
 
 

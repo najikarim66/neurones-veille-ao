@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # Imports relatifs au package src/
-from src.alerte_veille import ecrire_cause, verdict_silence, corps_silence, lire_iso
+from src.alerte_veille import ecrire_cause, verdict_silence, corps_silence, lire_iso, cause_mail_non_envoye
 from src.search import scraper_aos, log, PortailIndisponible
 from src.score import calculer_score, filtrer_par_seuil
 from src.purge import purger
@@ -185,6 +185,7 @@ def main():
             rappels = []
 
     # ========== PHASE 4 : EMAIL ==========
+    mail_non_envoye = None
     if args.no_email:
         log("PHASE", ">>> Phase 4/4 : Email SKIP (no-email)")
     else:
@@ -200,6 +201,7 @@ def main():
             log("PHASE", f"<<< Email envoye : id={result['message_id']}")
         else:
             log("PHASE", f"<<< Email NON envoye : {result['reason']}")
+            mail_non_envoye = result["reason"]
 
     # ========== BILAN ==========
     print()
@@ -213,6 +215,13 @@ def main():
     if not args.no_cosmos:
         print(f"  Rappels actifs : {len(rappels)}")
     print("=" * 60)
+    if mail_non_envoye:
+        # PASSAGE ROUGE (decision DG 07/12/2026) : un mail de synthese qui ne part pas n'est plus muet. La cause est
+        # nommee pour l'etape d'alerte, et GitHub notifie le DG de l'echec par son propre courrier (independant de Graph).
+        cause = cause_mail_non_envoye(mail_non_envoye, len(nouveautes))
+        ecrire_cause(cause)
+        log("MAIN", "PASSAGE ROUGE : " + cause.splitlines()[0])
+        sys.exit(2)
     sys.exit(0)
 
 
