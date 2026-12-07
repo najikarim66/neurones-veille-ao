@@ -24,12 +24,15 @@ from pathlib import Path
 
 API_RESEND = "https://api.resend.com/emails"
 FROM_DEFAUT = "Veille AO Neurones <onboarding@resend.dev>"
+UA_NAVIGATEUR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 
 
 def _poster(api_key: str, payload: dict) -> dict:
     req = urllib.request.Request(
         url=API_RESEND, data=json.dumps(payload).encode("utf-8"), method="POST",
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
+        # User-Agent de navigateur : Cloudflare (devant api.resend.com) refuse la signature urllib (erreur 1010, essai du 07/12/2026).
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json",
+                 "User-Agent": UA_NAVIGATEUR},
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8") or "{}")
