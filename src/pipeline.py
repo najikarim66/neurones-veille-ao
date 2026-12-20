@@ -29,7 +29,8 @@ from src.score import calculer_score, filtrer_par_seuil
 from src.purge import purger, separer_echus
 from src.cosmos_client import CosmosVeilleClient
 from src.send_email import envoyer_email, envoyer_graph_simple
-from src.coffre_alerte import verifier as verifier_coffre
+from src.courriers_mp import envoyer_courriers
+from src.etude_tick import appeler as tick_mp
 
 
 def charger_config(path: str = "config.json") -> dict:
@@ -168,13 +169,18 @@ def main():
             except Exception as e:
                 log("PURGE", f"  ERROR purge non faite : {type(e).__name__}: {e}")
 
-        # Documents de la societe (coffre MP) qui expirent sous 15 jours : un e-mail par version
-        # -- voir src/coffre_alerte.py. Jamais bloquant pour la veille.
+        # Courriers de MP au DG (DG 20/12/2026) : MP decide (rubrique « a traiter » : documents de la societe, pieces expirant
+        # avant un depot, rappels J-7/3/1, additifs) et depose dans mp_courriers ; ce runner appelle le tick de MP puis envoie.
+        # -- voir src/courriers_mp.py. Jamais bloquant pour la veille.
         if not args.no_email:
             try:
-                verifier_coffre(cosmos.db, lambda to, s, h: envoyer_graph_simple(to, s, h))
+                try:
+                    tick_mp()
+                except Exception as e:
+                    log("COURRIER", f"  tick MP injoignable ({type(e).__name__}) : les courriers deja deposes partent quand meme")
+                envoyer_courriers(cosmos.db, lambda to, s, h: envoyer_graph_simple(to, s, h))
             except Exception as e:
-                log("COFFRE", f"  ERROR alerte coffre non verifiee : {type(e).__name__}: {e}")
+                log("COURRIER", f"  ERROR courriers MP non envoyes : {type(e).__name__}: {e}")
 
         # Recuperer les VERTS actifs pour rappel
         rappel_cfg = cfg["email"]["rappel_verts_actifs"]

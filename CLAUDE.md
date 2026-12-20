@@ -4,7 +4,10 @@
 - Rôle : lire les consultations de marchespublics.gov.ma (postbacks PRADO, cartes `div.generalBox`), les scorer (`config.json` > scoring,
   seuil 35, VERT ≥ 60 / JAUNE 35–59), les dédupliquer dans Cosmos et envoyer la synthèse au DG. `src/` : `pipeline` (orchestration, 4 phases),
   `search` (portail), `score`, `cosmos_client`, `send_email` (Microsoft Graph), `alerte_veille` + `alerte_echec` (alertes d'exploitation),
-  `dce_download` / `dce_to_blob` / `etude_tick` (DCE à la demande et étude d'AO), `purge`, `coffre_alerte`.
+  `dce_download` / `dce_to_blob` / `etude_tick` (DCE à la demande et étude d'AO), `purge`, `courriers_mp` (DG 20/12/2026 : MP décide sa rubrique
+  « à traiter » — documents de la société qui expirent ou à validité à renseigner, pièces expirant avant un dépôt, rappels J-7/3/1, additifs au DCE — et dépose
+  chaque courrier dans Cosmos `mp_courriers` ; ce runner appelle le tick de MP puis envoie par Graph au DG seul (`mp_config/coffre_alerte.destinataires`, sinon le DG)
+  et marque `envoye_le` ; un échec reste sur le courrier et se retente ; aucune règle métier ici — `coffre_alerte` (règle des 15 jours dupliquée) a été retiré).
 - Purge (`src/purge.py`, à chaque passage, sans archive — DG 29/10/2026) : AO échu « à étudier » sans DCE ni fiche liée → supprimé ;
   AO échu « no_go » → supprimé même avec DCE ou fiche liée (DG 07/12/2026 « supprime no go ») ; go / en analyse / soumissionné / gagné /
   DCE sur « à étudier » / date non lue → gardés avec motif. Les études (`mp_etudes_ao`) ne sont jamais touchées. L'écran MP masque les échus gardés.
@@ -36,9 +39,9 @@
   échecs portail : `C:\Users\NAJI\Documents\veille_ao\logs\`.
 - En local (venv ci-dessus, secrets par variables d'environnement, jamais en ligne de commande) : `python -m src.pipeline --dry-run`
   (ni Cosmos ni mail), `--no-cosmos`, `--no-email`. Un passage local complet écrit en prod : réservé au rattrapage décidé.
-- Tests : `python -m unittest discover -s test -t .` — 90 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
+- Tests : `python -m unittest discover -s test -t .` — 92 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
   `test_taille_page`, `test_alerte_veille`, `test_parse_cartes`, `test_search_retry`, `test_dce_*` (dont `test_dce_telechargements`), `test_etude_tick`, `test_purge`,
-  `test_coffre_alerte`). Joués en CI avant chaque passage.
+  `test_courriers_mp`). Joués en CI avant chaque passage.
 
 ## Alertes d'exploitation (décision DG 10/11/2026 ; destinataire = DG, `config.json` > `email.to_addresses`)
 - Passage en échec : étape `if: failure()` → `python -m src.alerte_echec --run-url <run>` → mail « [Veille AO] ECHEC du passage — <cause> »

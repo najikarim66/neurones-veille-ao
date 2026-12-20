@@ -75,6 +75,23 @@ jobs:
         run: |
           & "C:\actions-runner\veille-venv\Scripts\python.exe" -m src.etude_tick
 
+      # Courriers de MP au DG (DG 20/12/2026) : le tick ci-dessus a pu deposer un courrier (additif au DCE, piece expirant
+      # avant le depot) ; ce runner l'envoie par Graph. Jamais bloquant.
+      - name: Envoyer les courriers de MP au DG
+        if: success()
+        continue-on-error: true
+        shell: powershell
+        timeout-minutes: 3
+        env:
+          COSMOS_KEY: ${{ secrets.COSMOS_KEY }}
+          GRAPH_TENANT_ID: ${{ secrets.GRAPH_TENANT_ID }}
+          GRAPH_CLIENT_ID: ${{ secrets.GRAPH_CLIENT_ID }}
+          GRAPH_CLIENT_SECRET: ${{ secrets.GRAPH_CLIENT_SECRET }}
+          GRAPH_FROM: no-reply@neurones.ma
+          GRAPH_FROM_NAME: Veille AO Neurones
+        run: |
+          & "C:\actions-runner\veille-venv\Scripts\python.exe" -m src.courriers_mp
+
       # Run interrompu (delai depasse, annule, plantage) : le doc ne reste pas en « downloading »,
       # sinon MP affiche un sablier sans fin et refuse la relance. Sans effet si le DCE est pret
       # ou si l'echec est deja nomme.
