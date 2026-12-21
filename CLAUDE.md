@@ -68,6 +68,13 @@
   01/11, bouton « Demander DCE » sans effet). Rattrapage du 10/11 : 732 AO lus, 55 retenus, 10 créés, 45 mis à jour.
 - Horaire : passage du matin 06:00 → **08:00 UTC** le 11/11 (le portail n'est pas servi plus tôt).
 
+## Écrans : la compétence de design d'abord (règle permanente DG, 21/12/2026 15h19 — « Tous les écrans doivent passer par frontend design »)
+- Ce dépôt n'a pas d'écran (robot, mails) : la règle s'applique à tout écran que l'on ferait naître ici ou dans MP à partir de la veille
+  (onglet Veille AO, courriers). Tout écran nouveau, refonte ou modification visible passe par la compétence `frontend-design` (catalogue officiel,
+  installée dans `mp-neurones/.claude/skills/frontend-design`) AVANT d'être codé : maquette avec données fictives, version téléphone, déposée dans la
+  boîte du directeur ; une maquette validée se reproduit à l'identique. La charte commune (`neurones-charte`, deux bleus à rôles nommés) fait foi ;
+  installer une compétence est un geste du directeur.
+
 ## Livraison et interdits
 - Branche par session → tests locaux → push → fast-forward `git push origin <branche>:main`. Aucun workflow ne tourne sur `push` :
   un changement de code se prouve par un passage manuel VERT après le fast-forward, puis contrôle sur l'écran MP (date et heure limite
