@@ -75,6 +75,11 @@
   boîte du directeur ; une maquette validée se reproduit à l'identique. La charte commune (`neurones-charte`, deux bleus à rôles nommés) fait foi ;
   installer une compétence est un geste du directeur.
 
+## Boîte du directeur
+Les messages du directeur à la session MP arrivent par fichiers dans `CC-boite\MP` du OneDrive professionnel (variable `OneDriveCommercial`) : protocole,
+limites et contenu interdit dans `mp-neurones/CLAUDE.md`, section « Boîte du directeur » ; à l'ouverture d'une session, lire la boîte une fois et rappeler
+au directeur de lancer `/loop 10m boîte`.
+
 ## Livraison et interdits
 - Branche par session → tests locaux → push → fast-forward `git push origin <branche>:main`. Aucun workflow ne tourne sur `push` :
   un changement de code se prouve par un passage manuel VERT après le fast-forward, puis contrôle sur l'écran MP (date et heure limite
