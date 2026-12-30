@@ -13,6 +13,21 @@ from src import alerte_echec
 UTC = timezone.utc
 
 
+class _FauxConteneur:
+    def __init__(self):
+        self.docs = []
+
+    def upsert_item(self, d):
+        self.docs = [x for x in self.docs if x["id"] != d["id"]] + [d]
+
+    def query_items(self, _q, parameters=None, enable_cross_partition_query=None):
+        return [x for x in self.docs if x["id"] == parameters[0]["value"]]
+
+
+def _mp_en_panne(_config):
+    raise RuntimeError("base injoignable")
+
+
 class TestMailNonEnvoye(unittest.TestCase):
     """DG 07/12/2026 : un mail de synthese qui ne part pas rend le passage ROUGE, avec une cause nommee."""
     def test_cause_nommee_avec_les_nouveautes(self):
@@ -99,7 +114,7 @@ class TestAlerteEchec(unittest.TestCase):
             av.FICHIER_CAUSE = cause
             try:
                 alerte_echec.lire_cause.__defaults__ = (cause,)
-                alerte_echec.main(["--run-url", "https://x/run/2", "--config", str(cfg)], envoyer=lambda to, s, h: envois.append((to, s, h)) or {"sent": True})
+                alerte_echec.main(["--run-url", "https://x/run/2", "--config", str(cfg)], envoyer=lambda to, s, h: envois.append((to, s, h)) or {"sent": True}, ouvrir=_mp_en_panne)
             finally:
                 av.FICHIER_CAUSE = ancien
                 alerte_echec.lire_cause.__defaults__ = (ancien,)
@@ -110,13 +125,43 @@ class TestAlerteEchec(unittest.TestCase):
         self.assertIn("Page.select_option", html)
         self.assertIn("https://x/run/2", html)
 
-    def test_sans_destinataire_rien_ne_part(self):
+    def test_sans_destinataire_rien_ne_part_mais_mp_est_prevenu(self):
         envois = []
+        mp = _FauxConteneur()
         with tempfile.TemporaryDirectory() as d:
             cfg = Path(d) / "config.json"
             cfg.write_text('{"email": {}}', encoding="utf-8")
-            alerte_echec.main(["--config", str(cfg)], envoyer=lambda *a: envois.append(a) or {"sent": True})
+            alerte_echec.main(["--config", str(cfg)], envoyer=lambda *a: envois.append(a) or {"sent": True}, ouvrir=lambda c: mp)
         self.assertEqual(envois, [])
+        self.assertEqual([d["id"] for d in mp.docs], ["veille_dernier_echec"])
+
+    def test_echec_laisse_a_mp_instant_cause_nettoyee_et_passage(self):
+        mp = _FauxConteneur()
+        ok = alerte_echec.tracer("Mail NON envoye a jean.test@exemple.ma : HTTP 502\ndetail interne", "https://x/run/3", "config.json", ouvrir=lambda c: mp)
+        self.assertTrue(ok)
+        d = mp.docs[0]
+        self.assertEqual(sorted(d), ["cause", "id", "le", "passage"])
+        self.assertRegex(d["le"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(d["cause"], "Mail NON envoye a (adresse retiree) : HTTP 502")
+        self.assertEqual(d["passage"], "https://x/run/3")
+
+    def test_reussite_repare_l_echec_puis_un_nouvel_echec_le_rouvre(self):
+        mp = _FauxConteneur()
+        envois = []
+        alerte_echec.main(["--reussi"], envoyer=lambda *a: envois.append(a), ouvrir=lambda c: mp)
+        self.assertEqual(mp.docs, [])
+        alerte_echec.tracer("x", "", "config.json", ouvrir=lambda c: mp)
+        self.assertNotIn("repare_le", mp.docs[0])
+        alerte_echec.main(["--reussi"], envoyer=lambda *a: envois.append(a), ouvrir=lambda c: mp)
+        self.assertIn("repare_le", mp.docs[0]); self.assertEqual(mp.docs[0]["cause"], "x")
+        alerte_echec.tracer("y", "", "config.json", ouvrir=lambda c: mp)
+        self.assertNotIn("repare_le", mp.docs[0])
+        self.assertEqual(envois, [])
+        self.assertEqual(alerte_echec.main(["--reussi"], ouvrir=_mp_en_panne), 0)
+
+    def test_cause_vide_ou_tres_longue(self):
+        self.assertEqual(alerte_echec.ligne_cause(""), "")
+        self.assertEqual(len(alerte_echec.ligne_cause("x" * 900)), 500)
 
     def test_corps_echec_sans_cause_le_dit(self):
         self.assertIn("cause non nommee", corps_echec("", ""))

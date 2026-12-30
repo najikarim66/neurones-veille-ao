@@ -39,13 +39,14 @@
   échecs portail : `C:\Users\NAJI\Documents\veille_ao\logs\`.
 - En local (venv ci-dessus, secrets par variables d'environnement, jamais en ligne de commande) : `python -m src.pipeline --dry-run`
   (ni Cosmos ni mail), `--no-cosmos`, `--no-email`. Un passage local complet écrit en prod : réservé au rattrapage décidé.
-- Tests : `python -m unittest discover -s test -t .` — 92 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
+- Tests : `python -m unittest discover -s test -t .` — 95 tests, sans réseau ni base (`test_pages_portail` joue un faux portail,
   `test_taille_page`, `test_alerte_veille`, `test_parse_cartes`, `test_search_retry`, `test_dce_*` (dont `test_dce_telechargements`), `test_etude_tick`, `test_purge`,
   `test_courriers_mp`). Joués en CI avant chaque passage.
 
 ## Alertes d'exploitation (décision DG 10/11/2026 ; destinataire = DG, `config.json` > `email.to_addresses`)
 - Passage en échec : étape `if: failure()` → `python -m src.alerte_echec --run-url <run>` → mail « [Veille AO] ECHEC du passage — <cause> »
-  (cause écrite par le pipeline dans `veille-echec.txt`, gitignoré).
+  (cause écrite par le pipeline dans `veille-echec.txt`, gitignoré). Depuis le 30/12/2026, l'échec est aussi laissé à MP : `mp_config` /
+  `veille_dernier_echec` (`le`, `cause` en une ligne, `passage`) ; un passage réussi y pose `repare_le` (`--reussi`). Jamais bloquant.
 - Silence : si un passage ne crée aucun AO et que la dernière `date_premiere_decouverte` en Cosmos date de plus de 24 h ouvrées
   (lun–ven, `src/alerte_veille.heures_ouvrees`) → mail « [Veille AO] Aucun nouvel AO depuis 24 h ouvrees ».
 - Passage prévu NON LANCÉ ou en attente du runner (décision DG 12/11) : workflow « Garde des passages Veille AO »

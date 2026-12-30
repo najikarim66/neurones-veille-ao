@@ -5,11 +5,19 @@ qu'un mail ne parte). Lit la cause nommee par le pipeline (veille-echec.txt) et 
 passage, puis mail au DG (destinataires de config.json > email.to_addresses) via l'app Graph
 deja en place. Ne leve jamais : une alerte qui plante ne doit pas masquer l'echec d'origine.
 
-Usage : python -m src.alerte_echec [--run-url <url>] [--config config.json]
+Depuis le 30/12/2026 (message 037), l'echec est aussi laisse a MP : document « veille_dernier_echec » de
+mp_config (instant, cause en une ligne sans adresse, lien du passage), lu par le bandeau de l'ecran Veille AO.
+Cette ecriture n'empeche jamais le mail. Un passage qui reussit le dit a son tour (--reussi, `repare_le`) : la
+date de mise a jour des AO ne le prouve pas, l'ecran MP la change aussi.
+
+Usage : python -m src.alerte_echec [--run-url <url>] [--config config.json] [--reussi]
 """
 import argparse
 import json
+import os
+import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from src.alerte_veille import corps_echec, lire_cause
@@ -30,11 +38,61 @@ def construire(cause: str, run_url: str) -> tuple:
     return sujet, corps_echec(cause, run_url)
 
 
-def main(argv=None, envoyer=envoyer_graph_simple):
+ID_ECHEC = "veille_dernier_echec"
+
+
+def ligne_cause(cause: str) -> str:
+    """Premiere ligne de la cause, sans adresse de courriel, bornee a 500 caracteres (MP nettoie encore a la lecture)."""
+    ligne = (str(cause or "").strip().splitlines() or [""])[0]
+    return re.sub(r"[^\s<>\"'(),;:]+@[^\s<>\"'(),;:]+", "(adresse retiree)", ligne)[:500]
+
+
+def conteneur_mp(config_path: str):
+    from azure.cosmos import CosmosClient
+    cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))["cosmos"]
+    client = CosmosClient(cfg["endpoint"], credential=os.environ["COSMOS_KEY"])
+    return client.get_database_client(cfg["database"]).get_container_client("mp_config")
+
+
+def tracer(cause: str, run_url: str, config_path: str, ouvrir=conteneur_mp) -> bool:
+    """Laisse le dernier echec a MP. Jamais bloquant ; n'imprime que le type de l'erreur."""
+    try:
+        ouvrir(config_path).upsert_item({"id": ID_ECHEC, "le": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                         "cause": ligne_cause(cause), "passage": str(run_url or "")})
+        print("[ALERTE] echec transmis a MP")
+        return True
+    except Exception as e:
+        print(f"[ALERTE] echec NON transmis a MP ({type(e).__name__})")
+        return False
+
+
+def tracer_reussite(config_path: str, ouvrir=conteneur_mp) -> bool:
+    """Un passage a reussi : le dernier echec, s'il y en a un non repare, porte `repare_le`. Jamais bloquant."""
+    try:
+        c = ouvrir(config_path)
+        docs = list(c.query_items("SELECT * FROM c WHERE c.id = @id", parameters=[{"name": "@id", "value": ID_ECHEC}],
+                                  enable_cross_partition_query=True))
+        if not docs or docs[0].get("repare_le"):
+            print("[ALERTE] passage reussi : aucun echec en cours dans MP")
+            return True
+        c.upsert_item({**docs[0], "repare_le": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        print("[ALERTE] passage reussi : echec precedent dit repare a MP")
+        return True
+    except Exception as e:
+        print(f"[ALERTE] reussite NON transmise a MP ({type(e).__name__})")
+        return False
+
+
+def main(argv=None, envoyer=envoyer_graph_simple, ouvrir=conteneur_mp):
     p = argparse.ArgumentParser()
     p.add_argument("--run-url", default="")
     p.add_argument("--config", default="config.json")
+    p.add_argument("--reussi", action="store_true")
     a = p.parse_args(argv)
+    if a.reussi:
+        tracer_reussite(a.config, ouvrir)
+        return 0
+    tracer(lire_cause(), a.run_url, a.config, ouvrir)
     to = destinataires(a.config)
     if not to:
         print("[ALERTE] aucun destinataire (config.json > email.to_addresses) : mail non envoye")
