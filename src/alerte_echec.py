@@ -9,6 +9,8 @@ Depuis le 30/12/2026 (message 037), l'echec est aussi laisse a MP : document « 
 mp_config (instant, cause en une ligne sans adresse, lien du passage), lu par le bandeau de l'ecran Veille AO.
 Cette ecriture n'empeche jamais le mail. Un passage qui reussit le dit a son tour (--reussi, `repare_le`) : la
 date de mise a jour des AO ne le prouve pas, l'ecran MP la change aussi.
+Depuis le message 038, il ecrit aussi sa propre date : document « veille_dernier_passage » ({ le }), la seule que
+le cockpit de MP lit comme « dernier passage reussi ».
 
 Usage : python -m src.alerte_echec [--run-url <url>] [--config config.json] [--reussi]
 """
@@ -39,6 +41,7 @@ def construire(cause: str, run_url: str) -> tuple:
 
 
 ID_ECHEC = "veille_dernier_echec"
+ID_PASSAGE = "veille_dernier_passage"
 
 
 def ligne_cause(cause: str) -> str:
@@ -67,15 +70,18 @@ def tracer(cause: str, run_url: str, config_path: str, ouvrir=conteneur_mp) -> b
 
 
 def tracer_reussite(config_path: str, ouvrir=conteneur_mp) -> bool:
-    """Un passage a reussi : le dernier echec, s'il y en a un non repare, porte `repare_le`. Jamais bloquant."""
+    """Un passage a reussi : sa date est ecrite, puis le dernier echec non repare porte `repare_le`. Jamais bloquant."""
+    maintenant = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         c = ouvrir(config_path)
+        c.upsert_item({"id": ID_PASSAGE, "le": maintenant})
+        print("[ALERTE] date du passage reussi transmise a MP")
         docs = list(c.query_items("SELECT * FROM c WHERE c.id = @id", parameters=[{"name": "@id", "value": ID_ECHEC}],
                                   enable_cross_partition_query=True))
         if not docs or docs[0].get("repare_le"):
             print("[ALERTE] passage reussi : aucun echec en cours dans MP")
             return True
-        c.upsert_item({**docs[0], "repare_le": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        c.upsert_item({**docs[0], "repare_le": maintenant})
         print("[ALERTE] passage reussi : echec precedent dit repare a MP")
         return True
     except Exception as e:

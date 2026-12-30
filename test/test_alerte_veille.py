@@ -149,13 +149,17 @@ class TestAlerteEchec(unittest.TestCase):
         mp = _FauxConteneur()
         envois = []
         alerte_echec.main(["--reussi"], envoyer=lambda *a: envois.append(a), ouvrir=lambda c: mp)
-        self.assertEqual(mp.docs, [])
+        self.assertEqual([d["id"] for d in mp.docs], ["veille_dernier_passage"])
+        self.assertRegex(mp.docs[0]["le"], r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$")
+        echec = lambda: next(d for d in mp.docs if d["id"] == "veille_dernier_echec")
         alerte_echec.tracer("x", "", "config.json", ouvrir=lambda c: mp)
-        self.assertNotIn("repare_le", mp.docs[0])
+        self.assertNotIn("repare_le", echec())
         alerte_echec.main(["--reussi"], envoyer=lambda *a: envois.append(a), ouvrir=lambda c: mp)
-        self.assertIn("repare_le", mp.docs[0]); self.assertEqual(mp.docs[0]["cause"], "x")
+        self.assertIn("repare_le", echec()); self.assertEqual(echec()["cause"], "x")
+        passage = next(d["le"] for d in mp.docs if d["id"] == "veille_dernier_passage")
         alerte_echec.tracer("y", "", "config.json", ouvrir=lambda c: mp)
-        self.assertNotIn("repare_le", mp.docs[0])
+        self.assertNotIn("repare_le", echec())
+        self.assertEqual(next(d["le"] for d in mp.docs if d["id"] == "veille_dernier_passage"), passage)  # un echec ne la touche pas
         self.assertEqual(envois, [])
         self.assertEqual(alerte_echec.main(["--reussi"], ouvrir=_mp_en_panne), 0)
 
